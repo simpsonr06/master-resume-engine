@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Master Resume Intelligence &amp; Tailoring Engine</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --ok-bg: #dcfce7;
+      --ok-text: #166534;
+      --warn-bg: #fef3c7;
+      --warn-text: #92400e;
+      --lock-bg: #e0e7ff;
+      --lock-text: #3730a3;
+      --err-bg: #fee2e2;
+      --err-text: #991b1b;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+
+    /* Top Navigation Bar */
+    .navbar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 1.08rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+    .status-badge {
+      font-size: 0.78rem;
+      font-weight: 600;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+    .tabs {
+      display: flex;
+      gap: 6px;
+    }
+    .tab-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      padding: 7px 14px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .tab-btn:hover { background: var(--surface-alt); color: var(--text); }
+    .tab-btn.active {
+      background: #eff6ff;
+      color: var(--accent);
+      border-color: #bfdbfe;
+    }
+
+    .main {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 20px 24px;
+    }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* Split Workspace */
+    .split {
+      display: grid;
+      grid-template-columns: minmax(340px, 440px) 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 980px) {
+      .split { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+
+    label {
+      display: block;
+      font-size: 0.84rem;
+      font-weight: 600;
+      margin-bottom: 5px;
+      color: var(--text);
+    }
+    .hint { font-weight: 400; color: var(--muted); font-size: 0.78rem; }
+
+    input[type="text"], textarea {
+      width: 100%;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 9px 11px;
+      font-family: inherit;
+      font-size: 0.9rem;
+      color: var(--text);
+      background: #fff;
+    }
+    input[type="text"]:focus, textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+    }
+    textarea {
+      min-height: 310px;
+      resize: vertical;
+      line-height: 1.45;
+    }
+
+    .field-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .jd-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 6px;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    .link-btn {
+      background: none;
+      border: none;
+      color: var(--accent);
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 0;
+    }
+    .link-btn:hover { text-decoration: underline; }
+
+    .actions-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 14px;
+      flex-wrap: wrap;
+    }
+    .btn {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 16px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: background 0.15s ease;
+    }
+    .btn:hover { background: var(--accent-hover); }
+    .btn:disabled { opacity: 0.65; cursor: wait; }
+    .btn-dark { background: #0f172a; }
+    .btn-dark:hover { background: #1e293b; }
+    .btn-outline {
+      background: #fff;
+      color: var(--text);
+      border: 1px solid #cbd5e1;
+    }
+    .btn-outline:hover { background: var(--surface-alt); }
+    .btn-sm { padding: 6px 11px; font-size: 0.8rem; border-radius: 6px; }
+
+    /* Loading Stepper */
+    .progress-box {
+      display: none;
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      font-size: 0.83rem;
+      color: #1e40af;
+      align-items: center;
+      gap: 10px;
+    }
+    .progress-box.active { display: flex; }
+    .spinner {
+      width: 16px;
+      height: 16px;
+      border: 2.5px solid #93c5fd;
+      border-top-color: #1d4ed8;
+      border-radius: 50%;
+      animation: spin 0.75s linear infinite;
+      flex-shrink: 0;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Results Panel */
+    .empty-state {
+      text-align: center;
+      padding: 64px 24px;
+      color: var(--muted);
+    }
+    .empty-state h3 { margin: 0 0 6px; color: var(--text); font-size: 1.05rem; }
+
+    .result-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .slug-badge {
+      display: inline-block;
+      margin-top: 4px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .metric-card {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+    .metric-label { font-size: 0.72rem; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+    .metric-val { font-size: 1rem; font-weight: 700; margin-top: 3px; }
+    .bar-bg {
+      height: 6px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      margin-top: 6px;
+      overflow: hidden;
+    }
+    .bar-fill { height: 100%; background: #16a34a; border-radius: 999px; transition: width 0.3s ease; }
+
+    .pdf-frame {
+      width: 100%;
+      height: 700px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #e2e8f0;
+      margin-bottom: 14px;
+    }
+
+    details {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+      background: var(--surface-alt);
+    }
+    summary {
+      font-weight: 600;
+      font-size: 0.88rem;
+      cursor: pointer;
+      user-select: none;
+    }
+    .details-body { margin-top: 10px; }
+
+    .pill {
+      display: inline-block;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 500;
+      margin: 2px 4px 2px 0;
+    }
+    .pill-ok { background: var(--ok-bg); color: var(--ok-text); }
+    .pill-miss { background: var(--warn-bg); color: var(--warn-text); }
+    .pill-lock { background: var(--lock-bg); color: var(--lock-text); }
+
+    .rationale-item {
+      border-left: 3px solid var(--accent);
+      padding: 6px 10px;
+      background: #fff;
+      border-radius: 0 6px 6px 0;
+      margin-bottom: 8px;
+      font-size: 0.85rem;
+    }
+    .rationale-item.skipped { border-left-color: #94a3b8; opacity: 0.85; }
+
+    /* History & Master Profile Tables */
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+    th { font-size: 0.76rem; text-transform: uppercase; color: var(--muted); background: var(--surface-alt); }
+    tr:hover td { background: #f8fafc; }
+
+    .profile-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+      gap: 12px;
+      margin-top: 12px;
+    }
+    .entity-card {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      background: #fff;
+    }
+    .entity-card h4 { margin: 0 0 4px; font-size: 0.92rem; }
+    .entity-meta { font-size: 0.8rem; color: var(--muted); margin-bottom: 6px; }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      top: 72px;
+      right: 24px;
+      z-index: 50;
+      max-width: 420px;
+      padding: 12px 16px;
+      border-radius: 8px;
+      background: var(--err-bg);
+      color: var(--err-text);
+      border: 1px solid #fecaca;
+      font-size: 0.86rem;
+      font-weight: 600;
+      box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+      display: none;
+    }
+    .toast.show { display: block; }
+  </style>
+</head>
+<body>
+  <header class="navbar">
+    <div class="brand">
+      <h1>Master Resume Intelligence &amp; Tailoring Engine</h1>
+      <span id="statusBadge" class="status-badge">Loading profile…</span>
+    </div>
+    <nav class="tabs">
+      <button class="tab-btn active" onclick="switchTab('tailor', this)">Tailor Resume</button>
+      <button class="tab-btn" onclick="switchTab('history', this)">History</button>
+      <button class="tab-btn" onclick="switchTab('profile', this)">Master Profile</button>
+    </nav>
+  </header>
+
+  <div id="toast" class="toast"></div>
+
+  <main class="main">
+    <!-- TAB 1: TAILOR RESUME -->
+    <section id="tab-tailor" class="tab-panel active">
+      <div class="split">
+        <!-- Left Input Panel -->
+        <div class="card">
+          <div class="field-row">
+            <div>
+              <label for="companyName">Company Name <span class="hint">(optional)</span></label>
+              <input id="companyName" type="text" placeholder="Auto-detected if blank" />
+            </div>
+            <div>
+              <label for="positionName">Position Name <span class="hint">(optional)</span></label>
+              <input id="positionName" type="text" placeholder="Auto-detected if blank" />
+            </div>
+          </div>
+
+          <div>
+            <label for="jdText">Job Description</label>
+            <textarea id="jdText" placeholder="Paste the full Job Description here (Wellfound, LinkedIn, Workday, etc.)..." oninput="updateCharCount()"></textarea>
+            <div class="jd-meta">
+              <span id="charCount">0 characters</span>
+              <button class="link-btn" type="button" onclick="clearForm()">Clear</button>
+            </div>
+          </div>
+
+          <div class="actions-row">
+            <label style="display: inline-flex; align-items: center; gap: 6px; margin: 0; font-weight: 500; cursor: pointer;">
+              <input id="offlineMode" type="checkbox" checked /> Offline mode (zero API calls)
+            </label>
+            <button id="goBtn" class="btn" type="button" onclick="generateResume()">Generate Tailored Resume</button>
+          </div>
+
+          <div id="progressBox" class="progress-box">
+            <div class="spinner"></div>
+            <span id="progressText">Analyzing JD…</span>
+          </div>
+        </div>
+
+        <!-- Right Results & Live PDF Preview Panel -->
+        <div class="card">
+          <div id="emptyState" class="empty-state">
+            <h3>No Resume Generated Yet</h3>
+            <p>Paste a Job Description on the left and click <strong>Generate Tailored Resume</strong>, or pick a past resume from the <strong>History</strong> tab.</p>
+          </div>
+
+          <div id="resultPanel" style="display: none;">
+            <div class="result-header">
+              <div>
+                <div id="resTitle" style="font-size: 1.12rem; font-weight: 700;"></div>
+                <div id="resDomain" style="font-size: 0.84rem; color: var(--muted);"></div>
+                <span id="resSlug" class="slug-badge"></span>
+              </div>
+              <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                <a id="dlPdf" class="btn btn-sm" href="#">Download PDF</a>
+                <a id="dlDocx" class="btn btn-sm btn-dark" href="#">Download DOCX</a>
+                <a id="dlJson" class="btn btn-sm btn-outline" href="#">Match Report JSON</a>
+              </div>
+            </div>
+
+            <div class="metrics-grid">
+              <div class="metric-card">
+                <div class="metric-label">ATS Coverage</div>
+                <div id="resCov" class="metric-val"></div>
+                <div class="bar-bg"><div id="resCovBar" class="bar-fill" style="width:0%"></div></div>
+              </div>
+              <div class="metric-card">
+                <div class="metric-label">Page Count / Fill</div>
+                <div id="resFill" class="metric-val"></div>
+              </div>
+              <div class="metric-card">
+                <div class="metric-label">Auto-Fit Spacing</div>
+                <div id="resSpacing" class="metric-val" style="font-size:0.88rem;"></div>
+              </div>
+              <div class="metric-card">
+                <div class="metric-label">Trimmed Bullets</div>
+                <div id="resTrim" class="metric-val"></div>
+              </div>
+            </div>
+
+            <iframe id="pdfPreview" class="pdf-frame" title="Live 1-Page PDF Preview"></iframe>
+
+            <details open>
+              <summary>Matched vs. Missing JD Skills</summary>
+              <div class="details-body">
+                <div style="margin-bottom: 8px;">
+                  <div style="font-size:0.78rem;font-weight:600;color:var(--muted);margin-bottom:4px;">MATCHED KEYWORDS</div>
+                  <div id="resMatched"></div>
+                </div>
+                <div>
+                  <div style="font-size:0.78rem;font-weight:600;color:var(--muted);margin-bottom:4px;">MISSING JD SKILLS (NOT INVENTED)</div>
+                  <div id="resMissing"></div>
+                </div>
+              </div>
+            </details>
+
+            <details>
+              <summary>Project Selection Rationale</summary>
+              <div id="resRationale" class="details-body"></div>
+            </details>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: HISTORY -->
+    <section id="tab-history" class="tab-panel">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+          <h2 style="margin:0;font-size:1.05rem;">Previously Generated Resumes</h2>
+          <button class="btn btn-sm btn-outline" onclick="loadHistory()">Refresh</button>
+        </div>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Role &amp; Company</th>
+                <th>Domain</th>
+                <th>ATS %</th>
+                <th>Fill %</th>
+                <th>Generated</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="historyBody">
+              <tr><td colspan="6" style="color:var(--muted);">Loading history…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: MASTER PROFILE -->
+    <section id="tab-profile" class="tab-panel">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px;">
+          <div>
+            <h2 style="margin:0;font-size:1.05rem;">Master Career Graph Explorer</h2>
+            <div id="profileMeta" style="font-size:0.82rem;color:var(--muted);"></div>
+          </div>
+          <input id="profileSearch" type="text" placeholder="Filter projects, roles, or skills..." style="max-width:300px;" oninput="renderProfile()" />
+        </div>
+        <div id="profileContent">Loading master profile…</div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let masterProfileData = null;
+    let historyItems = [];
+    let progressTimer = null;
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 5500);
+    }
+
+    function switchTab(name, btn) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById(`tab-${name}`).classList.add('active');
+      if (btn) btn.classList.add('active');
+      if (name === 'history') loadHistory();
+      if (name === 'profile' && !masterProfileData) loadMasterProfile();
+    }
+
+    function updateCharCount() {
+      const len = document.getElementById('jdText').value.length;
+      document.getElementById('charCount').textContent = `${len.toLocaleString()} characters`;
+    }
+
+    function clearForm() {
+      document.getElementById('companyName').value = '';
+      document.getElementById('positionName').value = '';
+      document.getElementById('jdText').value = '';
+      updateCharCount();
+    }
+
+    function renderResult(data) {
+      const r = data.report || data;
+      const slug = data.slug || (r.pdf_path ? r.pdf_path.split(/[\\/]/).pop().replace(/\.pdf$/i, '') : '');
+      const pdfUrl = data.pdf_download_url || `/api/download/${slug}.pdf`;
+      const docxUrl = data.docx_download_url || `/api/download/${slug}.docx`;
+      const jsonUrl = data.match_report_download_url || `/api/download/${slug}_match_report.json`;
+      const previewUrl = data.pdf_preview_url || `/api/preview/${slug}.pdf`;
+
+      document.getElementById('emptyState').style.display = 'none';
+      document.getElementById('resultPanel').style.display = 'block';
+
+      document.getElementById('resTitle').textContent = r.company_name
+        ? `${r.target_role} — ${r.company_name}`
+        : r.target_role;
+      document.getElementById('resDomain').textContent = `Detected Domain: ${r.domain}`;
+      document.getElementById('resSlug').textContent = slug;
+
+      document.getElementById('dlPdf').href = pdfUrl;
+      document.getElementById('dlDocx').href = docxUrl;
+      document.getElementById('dlJson').href = jsonUrl;
+      document.getElementById('pdfPreview').src = `${previewUrl}?t=${Date.now()}`;
+
+      const cov = r.ats_keyword_coverage_pct ?? 0;
+      document.getElementById('resCov').textContent = `${cov}%`;
+      document.getElementById('resCovBar').style.width = `${Math.min(100, cov)}%`;
+      document.getElementById('resFill').textContent = `${r.page_count} page (${r.page_fill_pct ?? '-'}%)`;
+      document.getElementById('resSpacing').textContent = `LH ${r.line_height ?? '-'} / gap ${r.para_gap_pt ?? '-'}pt`;
+      document.getElementById('resTrim').textContent = String(r.trimmed_bullets_count ?? 0);
+
+      document.getElementById('resMatched').innerHTML = (r.matched_keywords || [])
+        .map(k => `<span class="pill pill-ok">${k}</span>`).join('') || '<span class="hint">None</span>';
+      document.getElementById('resMissing').innerHTML = (r.missing_skills_from_jd || [])
+        .map(k => `<span class="pill pill-miss">${k}</span>`).join('') || '<span class="hint">None</span>';
+
+      const rat = r.project_selection_rationale || {};
+      const selHtml = (rat.selected || []).map(p =>
+        `<div class="rationale-item"><strong>${p.name}</strong> <span class="hint">(score ${p.score})</span><div>${p.rationale}</div></div>`
+      ).join('');
+      const skipHtml = (rat.skipped || []).slice(0, 5).map(p =>
+        `<div class="rationale-item skipped"><strong>${p.name}</strong> <span class="hint">(score ${p.score})</span><div>${p.rationale}</div></div>`
+      ).join('');
+      document.getElementById('resRationale').innerHTML =
+        `<div style="font-size:0.78rem;font-weight:600;color:var(--muted);margin-bottom:4px;">SELECTED</div>${selHtml}` +
+        (skipHtml ? `<div style="font-size:0.78rem;font-weight:600;color:var(--muted);margin:8px 0 4px;">SKIPPED (TOP 5 SHOWN)</div>${skipHtml}` : '');
+    }
+
+    async function generateResume() {
+      const jd_text = document.getElementById('jdText').value.trim();
+      const company_name = document.getElementById('companyName').value.trim();
+      const position_name = document.getElementById('positionName').value.trim();
+      const offline = document.getElementById('offlineMode').checked;
+
+      if (jd_text.length < 20) {
+        showToast('Please paste a Job Description (at least 20 characters).');
+        return;
+      }
+
+      const btn = document.getElementById('goBtn');
+      const prog = document.getElementById('progressBox');
+      const progText = document.getElementById('progressText');
+      const steps = [
+        'Analyzing JD & extracting company/role…',
+        'Ranking canonical projects & bullet variants…',
+        'Auto-fitting 1-page Times New Roman PDF & DOCX…'
+      ];
+      let stepIdx = 0;
+      progText.textContent = steps[0];
+      prog.classList.add('active');
+      btn.disabled = true;
+      progressTimer = setInterval(() => {
+        stepIdx = Math.min(stepIdx + 1, steps.length - 1);
+        progText.textContent = steps[stepIdx];
+      }, 1800);
+
+      try {
+        const resp = await fetch('/api/tailor', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            jd_text,
+            company_name: company_name || null,
+            position_name: position_name || null,
+            offline
+          })
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.detail || 'Generation failed');
+        renderResult(data);
+      } catch (err) {
+        showToast(err.message || 'Failed to generate resume.');
+      } finally {
+        clearInterval(progressTimer);
+        prog.classList.remove('active');
+        btn.disabled = false;
+      }
+    }
+
+    async function loadHistory() {
+      try {
+        const resp = await fetch('/api/history');
+        if (!resp.ok) throw new Error('Failed to load history');
+        historyItems = await resp.json();
+        const body = document.getElementById('historyBody');
+        if (!historyItems.length) {
+          body.innerHTML = '<tr><td colspan="6" style="color:var(--muted);">No tailored resumes generated yet.</td></tr>';
+          return;
+        }
+        body.innerHTML = historyItems.map((item, idx) => `
+          <tr>
+            <td>
+              <strong>${item.target_role}</strong>
+              ${item.company_name ? `<div class="hint">${item.company_name}</div>` : ''}
+              <div class="slug-badge">${item.slug}</div>
+            </td>
+            <td>${item.domain}</td>
+            <td><strong>${item.ats_keyword_coverage_pct}%</strong></td>
+            <td>${item.page_fill_pct ?? '-'}%</td>
+            <td class="hint">${new Date(item.generated_at).toLocaleString()}</td>
+            <td>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button class="btn btn-sm" onclick="previewHistoryItem(${idx})">Preview</button>
+                <a class="btn btn-sm btn-outline" href="${item.pdf_download_url}">PDF</a>
+                <a class="btn btn-sm btn-dark" href="${item.docx_download_url}">DOCX</a>
+              </div>
+            </td>
+          </tr>
+        `).join('');
+      } catch (err) {
+        showToast(err.message);
+      }
+    }
+
+    function previewHistoryItem(idx) {
+      const item = historyItems[idx];
+      if (!item) return;
+      const tailorTabBtn = document.querySelector('.tab-btn');
+      switchTab('tailor', tailorTabBtn);
+      renderResult(item);
+    }
+
+    async function loadMasterProfile() {
+      try {
+        const resp = await fetch('/api/master-profile');
+        if (!resp.ok) throw new Error('Failed to load master_profile.json');
+        masterProfileData = await resp.json();
+        const projCount = (masterProfileData.projects || []).length;
+        const roleCount = (masterProfileData.work_experience || []).length;
+        const domainsCount = (masterProfileData.domains || []).length;
+        document.getElementById('statusBadge').textContent =
+          `${projCount} Projects • ${roleCount} Roles • ${domainsCount} Domains Ready`;
+        renderProfile();
+      } catch (err) {
+        document.getElementById('statusBadge').textContent = 'Master Profile Missing';
+      }
+    }
+
+    function renderProfile() {
+      if (!masterProfileData) return;
+      const q = (document.getElementById('profileSearch').value || '').trim().toLowerCase();
+      const match = (txt) => !q || (txt || '').toLowerCase().includes(q);
+
+      const roles = (masterProfileData.work_experience || []).filter(
+        r => match(r.organization_or_name) || match(r.title_or_role)
+      );
+      const projs = (masterProfileData.projects || []).filter(
+        p => match(p.organization_or_name) || (p.tech_stack || []).some(match)
+      );
+
+      document.getElementById('profileMeta').textContent =
+        `${roles.length} roles • ${projs.length} projects • ${Object.keys(masterProfileData.skills || {}).length} skill categories`;
+
+      const roleCards = roles.map(r => `
+        <div class="entity-card">
+          <h4>${r.title_or_role} ${r.locked ? '<span class="pill pill-lock">Locked</span>' : ''}</h4>
+          <div class="entity-meta">${r.organization_or_name} • ${r.start_date || ''} – ${r.end_date || 'Present'}</div>
+          <div class="hint">${(r.bullets || []).length} bullet variants</div>
+        </div>
+      `).join('');
+
+      const projCards = projs.map(p => `
+        <div class="entity-card">
+          <h4>${p.organization_or_name} ${p.locked ? '<span class="pill pill-lock">Locked</span>' : ''}</h4>
+          <div class="entity-meta">${(p.tech_stack || []).slice(0, 6).join(', ')}</div>
+          <div class="hint">${(p.bullets || []).length} bullet variants</div>
+        </div>
+      `).join('');
+
+      document.getElementById('profileContent').innerHTML =
+        `<h3 style="margin:8px 0 4px;font-size:0.95rem;">Experience &amp; Leadership</h3><div class="profile-grid">${roleCards}</div>` +
+        `<h3 style="margin:18px 0 4px;font-size:0.95rem;">Canonical Projects</h3><div class="profile-grid">${projCards}</div>`;
+    }
+
+    loadMasterProfile();
+  </script>
+</body>
+</html>
+

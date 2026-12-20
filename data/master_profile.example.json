@@ -1,0 +1,161 @@
+{
+  "version": "1.0",
+  "exported_at": "2026-01-15T10:00:00Z",
+  "domains": [
+    "software_engineering",
+    "data_analyst",
+    "ai_ml"
+  ],
+  "contact": {
+    "full_name": "ALEX RIVERA",
+    "email": "alex.rivera@example.com",
+    "phone": "+1 (555) 010-2030",
+    "location": "Austin, TX",
+    "linkedin": "https://linkedin.com/in/alexrivera-dev",
+    "github": "https://github.com/alexrivera-dev",
+    "portfolio": null,
+    "other_links": []
+  },
+  "education": [
+    {
+      "entity_id": "edu_demo_bs",
+      "entity_type": "education",
+      "organization_or_name": "State University of Technology",
+      "title_or_role": "Bachelor of Science (B.S.) - Computer Science",
+      "location": "Austin, TX",
+      "start_date": "2023",
+      "end_date": "2027",
+      "is_current": true,
+      "tech_stack": [],
+      "url": null,
+      "gpa": "3.85",
+      "coursework": [
+        "Data Structures & Algorithms",
+        "Database Management Systems",
+        "Operating Systems",
+        "Software Engineering"
+      ],
+      "honors": [],
+      "locked": true,
+      "bullets": []
+    }
+  ],
+  "work_experience": [
+    {
+      "entity_id": "work_demo_swe",
+      "entity_type": "work_experience",
+      "organization_or_name": "Northstar Cloud Systems",
+      "title_or_role": "Software Engineering Intern",
+      "location": "Austin, TX",
+      "start_date": "May 2026",
+      "end_date": "Aug 2026",
+      "is_current": false,
+      "tech_stack": ["Python", "FastAPI", "PostgreSQL", "Docker"],
+      "url": null,
+      "gpa": null,
+      "coursework": [],
+      "honors": [],
+      "locked": true,
+      "bullets": [
+        {
+          "bullet_id": "bul_demo_swe_01",
+          "entity_id": "work_demo_swe",
+          "text": "Built asynchronous FastAPI microservices and PostgreSQL ingestion pipelines processing 50k+ daily telemetry events with automated pytest coverage.",
+          "canonical_bullet_id": "bul_demo_swe_01",
+          "is_canonical": true,
+          "domain_tag": "software_engineering",
+          "skills_mentioned": ["Python", "FastAPI", "PostgreSQL", "pytest", "Automation"],
+          "source_hashes": ["demo"],
+          "locked": true
+        }
+      ]
+    }
+  ],
+  "projects": [
+    {
+      "entity_id": "proj_demo_cloudpulse",
+      "entity_type": "project",
+      "organization_or_name": "CloudPulse — Full-Stack API Health & Telemetry Dashboard",
+      "title_or_role": "Project",
+      "location": null,
+      "start_date": null,
+      "end_date": null,
+      "is_current": false,
+      "tech_stack": ["Python", "FastAPI", "React.js", "TypeScript", "SQLite"],
+      "url": null,
+      "gpa": null,
+      "coursework": [],
+      "honors": [],
+      "locked": true,
+      "bullets": [
+        {
+          "bullet_id": "bul_demo_cp_01",
+          "entity_id": "proj_demo_cloudpulse",
+          "text": "Designed a full-stack service monitoring platform with a FastAPI REST backend, SQLite persistence, and React.js latency dashboards.",
+          "canonical_bullet_id": "bul_demo_cp_01",
+          "is_canonical": true,
+          "domain_tag": "software_engineering",
+          "skills_mentioned": ["Python", "FastAPI", "React.js", "SQLite", "Dashboards", "REST APIs"],
+          "source_hashes": ["demo"],
+          "locked": true
+        },
+        {
+          "bullet_id": "bul_demo_cp_02",
+          "entity_id": "proj_demo_cloudpulse",
+          "text": "Validated endpoint reliability through 40+ automated unit and integration tests, cutting false-alert noise by 35%.",
+          "canonical_bullet_id": "bul_demo_cp_02",
+          "is_canonical": true,
+          "domain_tag": "software_engineering",
+          "skills_mentioned": ["Unit & Integration Testing", "pytest", "Performance"],
+          "source_hashes": ["demo"],
+          "locked": true
+        }
+      ]
+    },
+    {
+      "entity_id": "proj_demo_insightflow",
+      "entity_type": "project",
+      "organization_or_name": "InsightFlow — Automated Data Cleaning & LLM Evaluation Pipeline",
+      "title_or_role": "Project",
+      "location": null,
+      "start_date": null,
+      "end_date": null,
+      "is_current": false,
+      "tech_stack": ["Python", "SQL", "Pandas", "Scikit-learn", "LLM APIs"],
+      "url": null,
+      "gpa": null,
+      "coursework": [],
+      "honors": [],
+      "locked": true,
+      "bullets": [
+        {
+          "bullet_id": "bul_demo_if_01",
+          "entity_id": "proj_demo_insightflow",
+          "text": "Built a reproducible data preparation and anomaly-audit pipeline over 10,000+ structured records using Python, SQL, and Pandas.",
+          "canonical_bullet_id": "bul_demo_if_01",
+          "is_canonical": true,
+          "domain_tag": "data_analyst",
+          "skills_mentioned": ["Python", "SQL", "Pandas", "Data Preparation", "Data Cleaning"],
+          "source_hashes": ["demo"],
+          "locked": true
+        }
+      ]
+    }
+  ],
+  "skills": {
+    "Programming & Querying": ["Python", "SQL", "JavaScript", "TypeScript", "Java"],
+    "Backend & APIs": ["FastAPI", "React.js", "REST APIs", "Pydantic"],
+    "Data & ML": ["Pandas", "NumPy", "Scikit-learn", "Data Cleaning", "Dashboards"],
+    "Databases & Tools": ["PostgreSQL", "SQLite", "Docker", "Git/GitHub", "pytest"]
+  },
+  "certifications": [
+    {
+      "name": "Cloud Application Foundations",
+      "issuer": "Tech Academy",
+      "date": "Jun 2026",
+      "credential_id": "DEMO-CERT-1001"
+    }
+  ],
+  "research_publications": [],
+  "achievements": []
+}

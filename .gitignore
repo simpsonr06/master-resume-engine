@@ -1,0 +1,29 @@
+# Secrets & Environment
+.env
+
+# Python / Virtual Environments
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Personal Resumes, Outputs & Local Data
+/*.pdf
+/*.docx
+Simpson_R_*.md
+jd_*.txt
+data/jd_*.txt
+*.log
+resumes_raw/*
+!resumes_raw/.gitkeep
+output/*
+!output/.gitkeep
+data/*.db
+data/*.db-journal
+data/master_profile.json
+data/extracted_cache/
+
+# OS Artifacts
+.DS_Store
+Thumbs.db
