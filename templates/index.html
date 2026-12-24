@@ -404,6 +404,18 @@
             </div>
           </div>
 
+          <div style="margin-bottom: 12px;">
+            <label for="domainOverride">Target Domain <span class="hint">(optional)</span></label>
+            <select id="domainOverride" style="width:100%;border:1px solid #cbd5e1;border-radius:8px;padding:8px 10px;font-family:inherit;font-size:0.9rem;background:#fff;color:var(--text);">
+              <option value="auto" selected>Auto-detect from JD</option>
+              <option value="software_engineering">Software Engineering</option>
+              <option value="cybersecurity">Cybersecurity</option>
+              <option value="ai_ml">AI &amp; ML</option>
+              <option value="data_analyst">Data Analytics</option>
+              <option value="cloud_devops">Cloud &amp; DevOps</option>
+            </select>
+          </div>
+
           <div>
             <label for="jdText">Job Description</label>
             <textarea id="jdText" placeholder="Paste the full Job Description here (Wellfound, LinkedIn, Workday, etc.)..." oninput="updateCharCount()"></textarea>
@@ -419,6 +431,19 @@
             </label>
             <button id="goBtn" class="btn" type="button" onclick="generateResume()">Generate Tailored Resume</button>
           </div>
+
+          <details style="margin-top: 12px;">
+            <summary>Pin / Exclude Projects (Optional)</summary>
+            <div class="details-body">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                <span class="hint">Pin up to 3 projects or exclude unwanted ones before generating.</span>
+                <button class="link-btn" type="button" onclick="resetProjectOverrides()">Reset Overrides</button>
+              </div>
+              <div id="projectOverrideList" style="max-height:220px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;">
+                <span class="hint">Loading projects…</span>
+              </div>
+            </div>
+          </details>
 
           <div id="progressBox" class="progress-box">
             <div class="spinner"></div>
@@ -483,8 +508,8 @@
               </div>
             </details>
 
-            <details>
-              <summary>Project Selection Rationale</summary>
+            <details open>
+              <summary>Project Selection Rationale &amp; 1-Click Swap</summary>
               <div id="resRationale" class="details-body"></div>
             </details>
           </div>
@@ -538,6 +563,63 @@
     let masterProfileData = null;
     let historyItems = [];
     let progressTimer = null;
+    let pinnedProjectIds = new Set();
+    let excludedProjectIds = new Set();
+
+    function getProjectOverrideLists() {
+      return {
+        pinned_projects: Array.from(pinnedProjectIds),
+        excluded_projects: Array.from(excludedProjectIds)
+      };
+    }
+
+    function setProjectOverride(entityId, mode) {
+      pinnedProjectIds.delete(entityId);
+      excludedProjectIds.delete(entityId);
+      if (mode === 'pin') pinnedProjectIds.add(entityId);
+      if (mode === 'exclude') excludedProjectIds.add(entityId);
+      renderOverrideControls();
+    }
+
+    function resetProjectOverrides() {
+      pinnedProjectIds.clear();
+      excludedProjectIds.clear();
+      renderOverrideControls();
+    }
+
+    function renderOverrideControls() {
+      const container = document.getElementById('projectOverrideList');
+      if (!container || !masterProfileData) return;
+      const projs = masterProfileData.projects || [];
+      container.innerHTML = projs.map(p => {
+        const mode = pinnedProjectIds.has(p.entity_id)
+          ? 'pin'
+          : (excludedProjectIds.has(p.entity_id) ? 'exclude' : 'auto');
+        return `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:0.82rem;background:#fff;padding:5px 8px;border:1px solid var(--border);border-radius:6px;">
+            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${p.organization_or_name}">${p.organization_or_name}</span>
+            <select onchange="setProjectOverride('${p.entity_id}', this.value)" style="font-size:0.78rem;padding:2px 6px;border-radius:5px;border:1px solid #cbd5e1;">
+              <option value="auto" ${mode === 'auto' ? 'selected' : ''}>Auto</option>
+              <option value="pin" ${mode === 'pin' ? 'selected' : ''}>Pin (Force)</option>
+              <option value="exclude" ${mode === 'exclude' ? 'selected' : ''}>Exclude</option>
+            </select>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function swapSelectedProject(oldEntityId, selectId) {
+      const sel = document.getElementById(selectId);
+      const newEntityId = sel ? sel.value : '';
+      pinnedProjectIds.delete(oldEntityId);
+      excludedProjectIds.add(oldEntityId);
+      if (newEntityId) {
+        excludedProjectIds.delete(newEntityId);
+        pinnedProjectIds.add(newEntityId);
+      }
+      renderOverrideControls();
+      await generateResume();
+    }
 
     function showToast(msg) {
       const t = document.getElementById('toast');
@@ -562,7 +644,10 @@
 
     function clearForm() {
       document.getElementById('companyName').value = '';
+      document.getElementById('companyName').placeholder = 'Auto-detected if blank';
       document.getElementById('positionName').value = '';
+      document.getElementById('positionName').placeholder = 'Auto-detected if blank';
+      document.getElementById('domainOverride').value = 'auto';
       document.getElementById('jdText').value = '';
       updateCharCount();
     }
@@ -581,8 +666,16 @@
       document.getElementById('resTitle').textContent = r.company_name
         ? `${r.target_role} — ${r.company_name}`
         : r.target_role;
-      document.getElementById('resDomain').textContent = `Detected Domain: ${r.domain}`;
+      document.getElementById('resDomain').textContent =
+        `Company: ${r.company_name || 'Not detected'} • Detected Domain: ${r.domain}`;
       document.getElementById('resSlug').textContent = slug;
+
+      if (!document.getElementById('companyName').value.trim() && r.company_name) {
+        document.getElementById('companyName').placeholder = `Detected: ${r.company_name}`;
+      }
+      if (!document.getElementById('positionName').value.trim() && r.target_role) {
+        document.getElementById('positionName').placeholder = `Detected: ${r.target_role}`;
+      }
 
       document.getElementById('dlPdf').href = pdfUrl;
       document.getElementById('dlDocx').href = docxUrl;
@@ -602,9 +695,33 @@
         .map(k => `<span class="pill pill-miss">${k}</span>`).join('') || '<span class="hint">None</span>';
 
       const rat = r.project_selection_rationale || {};
-      const selHtml = (rat.selected || []).map(p =>
-        `<div class="rationale-item"><strong>${p.name}</strong> <span class="hint">(score ${p.score})</span><div>${p.rationale}</div></div>`
-      ).join('');
+      const selectedIds = new Set((rat.selected || []).map(p => p.entity_id));
+      const allProjs = (masterProfileData && masterProfileData.projects) || [];
+      const replacementOptions = allProjs
+        .filter(p => !selectedIds.has(p.entity_id) && !excludedProjectIds.has(p.entity_id))
+        .map(p => `<option value="${p.entity_id}">${p.organization_or_name}</option>`)
+        .join('');
+
+      const selHtml = (rat.selected || []).map((p, idx) => {
+        const selId = `swapSel_${idx}`;
+        return `
+          <div class="rationale-item">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;">
+              <div>
+                <strong>${p.name}</strong> <span class="hint">(score ${p.score})</span>
+                <div>${p.rationale}</div>
+              </div>
+              <div style="display:flex;gap:6px;align-items:center;flex-shrink:0;">
+                <select id="${selId}" style="font-size:0.78rem;padding:4px 6px;border-radius:6px;border:1px solid #cbd5e1;max-width:210px;">
+                  <option value="">Auto (next best)</option>
+                  ${replacementOptions}
+                </select>
+                <button class="btn btn-sm btn-outline" type="button" onclick="swapSelectedProject('${p.entity_id}', '${selId}')">Replace</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
       const skipHtml = (rat.skipped || []).slice(0, 5).map(p =>
         `<div class="rationale-item skipped"><strong>${p.name}</strong> <span class="hint">(score ${p.score})</span><div>${p.rationale}</div></div>`
       ).join('');
@@ -617,6 +734,7 @@
       const jd_text = document.getElementById('jdText').value.trim();
       const company_name = document.getElementById('companyName').value.trim();
       const position_name = document.getElementById('positionName').value.trim();
+      const domain_override = document.getElementById('domainOverride').value;
       const offline = document.getElementById('offlineMode').checked;
 
       if (jd_text.length < 20) {
@@ -642,6 +760,7 @@
       }, 1800);
 
       try {
+        const overrides = getProjectOverrideLists();
         const resp = await fetch('/api/tailor', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -649,7 +768,10 @@
             jd_text,
             company_name: company_name || null,
             position_name: position_name || null,
-            offline
+            offline,
+            excluded_projects: overrides.excluded_projects,
+            pinned_projects: overrides.pinned_projects,
+            domain_override: domain_override !== 'auto' ? domain_override : null
           })
         });
         const data = await resp.json();
@@ -717,6 +839,7 @@
         const domainsCount = (masterProfileData.domains || []).length;
         document.getElementById('statusBadge').textContent =
           `${projCount} Projects • ${roleCount} Roles • ${domainsCount} Domains Ready`;
+        renderOverrideControls();
         renderProfile();
       } catch (err) {
         document.getElementById('statusBadge').textContent = 'Master Profile Missing';

@@ -19,10 +19,11 @@ A local-first Python application that ingests a folder of multi-domain resumes (
 
 - **Pre-LLM Deduplication:** Eliminates `.pdf`/`.docx` pairs, non-resume documents, and identical normalized text hashes before spending LLM tokens.
 - **Anti-Hallucination Traceability:** Every rendered bullet traces back to a verified `source_bullet_id` in `data/master_profile.json`; missing JD skills are reported honestly in `match_report.json` rather than fabricated.
-- **JD-Adaptive Project Alignment:** Reorders project tech stacks JD-first, adapts project descriptors to the target domain, and logs `project_selection_rationale` for every selected and skipped project.
+- **Offline Multi-Signal Company & Domain Extraction:** Detects company names from career/Workday/Greenhouse/Lever/Ashby URLs, prose anchors, and capitalized frequency, with hybrid title+body domain scoring and optional UI overrides (`Company Name`, `Position Name`, `Target Domain`).
+- **Domain-Gated & Interactive Project Selection:** Hard-excludes non-technical `creative_media` entities on technical JDs, reorders tech stacks JD-first, logs `project_selection_rationale`, and supports **Pin / Exclude** + **1-Click Project Swap** in the Web UI.
 - **1-Page Auto-Fit Spacing Solver:** Automatically trims overflow at floor spacing (`line_height = 1.0`) and binary-searches spacing parameters (`1.0–1.5`) to fill a single Letter page cleanly, mirroring the exact spacing into `.docx`.
 - **Offline + Multi-Provider LLM Modes:** Supports Gemini, OpenAI, and local Ollama via `.env`, plus a zero-API-call `--offline` tailoring and `--offline-cleanup` mode.
-- **Split-Pane FastAPI Web UI:** Includes live embedded PDF preview, History browser (`/api/history`), Master Profile explorer (`/api/master-profile`), and 1-click `.pdf` / `.docx` downloads (`<MyName>_<CompanyName>_<PositionName>`).
+- **Split-Pane FastAPI Web UI:** Includes live embedded PDF preview (`/api/preview/{filename}`), History browser (`/api/history`), Master Profile explorer (`/api/master-profile`), and 1-click `.pdf` / `.docx` downloads (`<MyName>_<CompanyName>_<PositionName>`).
 
 ---
 
@@ -79,3 +80,4 @@ Then open `http://127.0.0.1:8000` in your browser.
 - **LLM & Embeddings:** `google-genai` (Gemini), `openai` (OpenAI & Ollama-compatible)
 - **Rendering:** Jinja2, Playwright (headless Chromium PDF), `python-docx` (Word/Google Docs `.docx`)
 - **Storage:** SQLite + JSON (`data/master_profile.json`)
+

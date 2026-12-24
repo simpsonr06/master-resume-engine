@@ -43,6 +43,15 @@ class TailorRequest(BaseModel):
     provider: Optional[str] = Field(
         default=None, description="Optional LLM provider override (gemini, openai, ollama)"
     )
+    excluded_projects: list[str] = Field(
+        default_factory=list, description="Project entity_ids to exclude for this generation"
+    )
+    pinned_projects: list[str] = Field(
+        default_factory=list, description="Project entity_ids to force-include in top 3"
+    )
+    domain_override: Optional[str] = Field(
+        default=None, description="Optional target domain override (e.g. software_engineering, cybersecurity)"
+    )
 
 
 class TailorResponse(BaseModel):
@@ -186,6 +195,9 @@ def api_tailor(req: TailorRequest) -> TailorResponse:
             req.jd_text,
             provider=req.provider,
             use_llm=not req.offline,
+            excluded_projects=req.excluded_projects,
+            pinned_projects=req.pinned_projects,
+            domain_override=req.domain_override,
         )
         if req.company_name and req.company_name.strip():
             tailored.jd_analysis.company_name = req.company_name.strip()

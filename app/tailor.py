@@ -134,15 +134,21 @@ def _bullet_lexical_sim(a: str, b: str) -> tuple[float, float]:
 
 
 def _build_offline_tagline(jd: JDAnalysis) -> str:
-    """Derive 3 uppercase pipe-separated pillars strictly anchored on jd.domain."""
+    """Derive 3 uppercase pipe-separated pillars anchored on jd.domain and secondary_domain."""
     if jd.domain == "data_analyst":
         return "DATA ANALYTICS | SQL & PYTHON | DATA PIPELINES"
     if jd.domain in {"ai_ml", "ai_engineering", "ml_engineering"}:
         return "AI & DATA STRATEGY | LLM WORKFLOWS | DATA ENGINEERING"
     if jd.domain == "cybersecurity":
         return "CYBERSECURITY | THREAT ANALYSIS | SECURITY ENGINEERING"
+    if jd.domain == "cloud_devops":
+        return "CLOUD & DEVOPS | INFRASTRUCTURE | AUTOMATION"
     if jd.domain == "video_annotation":
         return "AI DATA ANNOTATION | COMPUTER VISION | QUALITY EVALUATION"
+    if jd.secondary_domain == "cybersecurity":
+        return "SOFTWARE ENGINEERING | NETWORKING & SECURITY | BACKEND APIS"
+    if jd.secondary_domain == "cloud_devops":
+        return "SOFTWARE ENGINEERING | CLOUD & DEVOPS | AUTOMATION"
     return "SOFTWARE ENGINEERING | FULL-STACK | AI & AUTOMATION"
 
 
@@ -248,12 +254,47 @@ _ROLE_KEYWORD_RE = re.compile(
 )
 
 
-def _extract_company_and_role(lines: list[str]) -> tuple[Optional[str], str]:
-    """Extract clean (company_name, target_role) while ignoring job-board boilerplate."""
+_KNOWN_COMPANY_SLUGS: dict[str, str] = {
+    "cisco": "Cisco",
+    "gevernova": "GE Vernova",
+    "ge-vernova": "GE Vernova",
+    "vernova": "GE Vernova",
+    "paloaltonetworks": "Palo Alto Networks",
+    "apnamart": "Apna Mart",
+    "apna-mart": "Apna Mart",
+}
+_FREQ_STOPWORDS = {
+    "Software", "Engineer", "Engineering", "Intern", "Internship", "India", "Team",
+    "Apply", "Full", "Time", "Part", "Bachelor", "Master", "Experience", "Equal",
+    "Opportunity", "Employer", "Key", "Responsibilities", "Qualifications", "Desired",
+    "Skills", "Additional", "Information", "Job", "Description", "Summary", "Location",
+    "Locations", "Bengaluru", "Bangalore", "Chennai", "Hyderabad", "Pune", "Mumbai",
+    "Delhi", "Python", "Java", "JavaScript", "TypeScript", "React", "Docker", "Linux",
+    "About", "Role", "Company", "Work", "Requirements", "Preferred", "Posted", "End",
+    "Date", "Relocation", "Assistance", "Provided", "Yes", "No", "The", "This", "You",
+    "We", "Our", "Your", "With", "For", "And", "Are", "Will", "Have", "Using",
+}
+
+
+def _normalize_company_slug(slug: str) -> str:
+    low = slug.strip().lower()
+    if low in _KNOWN_COMPANY_SLUGS:
+        return _KNOWN_COMPANY_SLUGS[low]
+    compact = re.sub(r"[-_]+", "", low)
+    if compact in _KNOWN_COMPANY_SLUGS:
+        return _KNOWN_COMPANY_SLUGS[compact]
+    parts = [p for p in re.split(r"[-_]+", slug.strip()) if p]
+    return " ".join(p.upper() if len(p) <= 2 else p.capitalize() for p in parts)
+
+
+def _extract_company_and_role(lines: list[str], full_text: str = "") -> tuple[Optional[str], str]:
+    """Extract clean (company_name, target_role) using URLs, prose anchors, headers, and frequency."""
     company_name: Optional[str] = None
     target_role: Optional[str] = None
     cleaned_lines: list[str] = []
+    text_blob = full_text or "\n".join(lines)
 
+    # 1. Scan lines for explicit labels, company logo, and role lines
     for raw in lines:
         ln = raw.strip()
         if not ln:
@@ -277,11 +318,42 @@ def _extract_company_and_role(lines: list[str]) -> tuple[Optional[str], str]:
             continue
         cleaned_lines.append(ln)
 
-    # Pick target_role from explicit role-keyword lines first
+    # 2. Signal 1 (Highest Confidence): Career Portal / Workday / ATS URLs
+    if not company_name:
+        url_patterns = (
+            r"https?://(?:careers|jobs)\.([a-z0-9-]+)\.(?:com|io|org|net|ai|co)\b",
+            r"https?://([a-z0-9-]+)\.wd\d+\.myworkday(?:jobs)?\.com\b",
+            r"https?://(?:boards\.greenhouse\.io|jobs\.lever\.co|jobs\.ashbyhq\.com)/([a-z0-9-]+)\b",
+            r"https?://(?:www\.)?([a-z0-9-]+)\.(?:com|io|ai)/careers\b",
+        )
+        for pat in url_patterns:
+            m = re.search(pat, text_blob, flags=re.IGNORECASE)
+            if m:
+                slug = m.group(1)
+                if slug.lower() not in {"myworkdayjobs", "workday", "greenhouse", "lever", "ashbyhq"}:
+                    company_name = _normalize_company_slug(slug)
+                    break
+
+    # 3. Signal 2: Prose anchors across the full JD
+    if not company_name:
+        prose_patterns = (
+            r"\b([A-Z][A-Za-z0-9&\-]{1,25})\s+(?:is an Equal Opportunity|bears no responsibility|is a global leader|is hiring)\b",
+            r"\bAt\s+([A-Z][A-Za-z0-9&\-]{2,25}),",
+            r"\bJoin\s+([A-Z][A-Za-z0-9&\-]{2,25})(?:\s+to\b|\s+as\b|,|!)",
+            r"\bAbout\s+([A-Z][A-Za-z0-9&\-\s]{1,35}?)(?=\n|\r|\.|,|—|-|:)",
+        )
+        for pat in prose_patterns:
+            m = re.search(pat, text_blob)
+            if m:
+                cand = m.group(1).strip()
+                if cand.lower() not in {"the role", "the job", "the team", "us", "the company"}:
+                    company_name = cand
+                    break
+
+    # 4. Pick target_role from explicit role-keyword lines
     if not target_role:
         for ln in cleaned_lines[:20]:
             if len(ln) <= 85 and _ROLE_KEYWORD_RE.search(ln):
-                # Strip trailing location/tag noise like "SDE Intern - Bengaluru" -> keep role part if clean
                 if company_name and ln.lower() == company_name.lower():
                     continue
                 target_role = ln
@@ -293,13 +365,84 @@ def _extract_company_and_role(lines: list[str]) -> tuple[Optional[str], str]:
                 target_role = ln[:80]
                 break
 
-    # If company_name wasn't found via logo/label, check short standalone line before role or matching "Company - Team"
+    # 5. Signal 3: Frequency fallback (>= 3 occurrences of a capitalized brand-like token)
+    if not company_name:
+        tokens = re.findall(r"\b([A-Z][A-Za-z0-9&\-]{2,24})\b", text_blob)
+        counts: dict[str, int] = {}
+        for tok in tokens:
+            if tok in _FREQ_STOPWORDS:
+                continue
+            counts[tok] = counts.get(tok, 0) + 1
+        frequent = [(cnt, tok) for tok, cnt in counts.items() if cnt >= 3]
+        if frequent:
+            frequent.sort(reverse=True)
+            company_name = frequent[0][1]
+
     if not company_name and cleaned_lines:
         first = cleaned_lines[0]
         if target_role and first.lower() != target_role.lower() and len(first) <= 45 and not _ROLE_KEYWORD_RE.search(first):
             company_name = first
 
     return company_name, (target_role or "Tailored Resume")
+
+
+def _infer_offline_domains(target_role: str, jd_text: str) -> tuple[str, Optional[str]]:
+    """Hybrid title + body domain scoring."""
+    role_low = target_role.lower()
+    low = jd_text.lower()
+
+    # Unambiguous title anchors
+    if any(k in role_low for k in ("security", "soc", "mdr", "secops", "threat", "cyber", "iam", "grc")):
+        return "cybersecurity", None
+    if any(k in role_low for k in ("data analytics", "data analyst", "business analyst", "bi ", "bi-", "analytics", "data intern")):
+        return "data_analyst", None
+    if any(k in role_low for k in ("ai", "llm", "genai", "ml", "machine learning", "strategy")):
+        sec = "data_analyst" if any(k in role_low or k in low for k in ("data", "analytics", "pipeline")) else None
+        return "ai_ml", sec
+    if any(k in role_low for k in ("cloud", "devops", "sre", "platform")):
+        return "cloud_devops", None
+    if any(k in role_low for k in ("annotat", "video", "image")):
+        return "video_annotation", None
+
+    # Broad titles (e.g. Software Engineer / Software Intern): score body clusters
+    sec_hits = sum(
+        1 for k in ("cybersecurity", "network security", "cryptograph", "tcp/ip", "firewall", "vulnerability", "intrusion", "zero trust", "threat", "networking")
+        if k in low
+    )
+    ai_hits = sum(
+        1 for k in ("machine learning", "llm", "rag", "generative ai", "multi-modal", "agentic", "ai/ml")
+        if k in low
+    )
+    data_hits = sum(
+        1 for k in ("data analytics", "powerbi", "tableau", "alteryx", "data preparation", "sql queries", "kpi")
+        if k in low
+    )
+    cloud_hits = sum(
+        1 for k in ("kubernetes", "terraform", "ci/cd", "docker", "aws", "azure", "gcp", "devops")
+        if k in low
+    )
+
+    if any(k in role_low for k in ("software", "swe", "full-stack", "full stack", "backend", "frontend", "sde", "developer")):
+        best_sec = max(
+            [
+                (sec_hits, "cybersecurity"),
+                (ai_hits, "ai_ml"),
+                (cloud_hits, "cloud_devops"),
+                (data_hits, "data_analyst"),
+            ],
+            key=lambda x: x[0],
+        )
+        return "software_engineering", (best_sec[1] if best_sec[0] >= 2 else None)
+
+    if sec_hits >= 2:
+        return "cybersecurity", None
+    if data_hits >= 2:
+        return "data_analyst", None
+    if ai_hits >= 2:
+        return "ai_ml", None
+    if cloud_hits >= 2:
+        return "cloud_devops", None
+    return "software_engineering", None
 
 
 def analyze_jd(
@@ -319,34 +462,8 @@ def analyze_jd(
 
     # Deterministic fallback when running offline without an API key
     lines = [ln.strip() for ln in jd_text.splitlines() if ln.strip()]
-    company_name, target_role = _extract_company_and_role(lines)
-    role_low = target_role.lower()
-    low = jd_text.lower()
-
-    # Title-anchored domain classification
-    secondary_domain: Optional[str] = None
-    if any(k in role_low for k in ("ai", "llm", "genai", "ml", "machine learning", "strategy")):
-        domain = "ai_ml"
-        if any(k in role_low or k in low for k in ("data", "analytics", "pipeline")):
-            secondary_domain = "data_analyst"
-    elif any(k in role_low for k in ("data analytics", "data analyst", "business analyst", "bi ", "bi-", "analytics", "data intern")):
-        domain = "data_analyst"
-    elif any(k in role_low for k in ("software", "swe", "full-stack", "full stack", "backend", "frontend", "sde", "developer")):
-        domain = "software_engineering"
-        if any(k in low for k in ("ai", "ml", "machine learning", "llm", "data preparation")):
-            secondary_domain = "ai_ml"
-    elif any(k in role_low for k in ("security", "soc", "mdr", "secops", "threat", "cyber", "iam", "grc")):
-        domain = "cybersecurity"
-    elif any(k in role_low for k in ("annotat", "video", "image")):
-        domain = "video_annotation"
-    elif any(k in low for k in ("data analytics", "data analyst", "powerbi", "tableau")):
-        domain = "data_analyst"
-    elif any(k in low for k in ("llm", "rag", "ai strategy", "genai")):
-        domain = "ai_ml"
-    elif any(k in low for k in ("soc", "threat", "mdr", "secops", "incident response", "siem")):
-        domain = "cybersecurity"
-    else:
-        domain = "software_engineering"
+    company_name, target_role = _extract_company_and_role(lines, jd_text)
+    domain, secondary_domain = _infer_offline_domains(target_role, jd_text)
 
     known_terms = [
         "Python", "Java", "JavaScript", "TypeScript", "React", "React.js", "Next.js", "Spring Boot",
@@ -357,6 +474,7 @@ def analyze_jd(
         "Threat Analysis", "Incident Response", "Security", "Cybersecurity", "Network Security",
         "RDAP", "Wireshark", "Nmap", "Burp Suite", "Kali Linux", "Detection", "Risk Scoring",
         "Authentication", "RBAC", "JWT", "Ed25519", "SHA-256", "Forensics", "Root-Cause",
+        "Cryptography", "Cryptographic", "Open-Source", "Infrastructure",
         "Communication", "Training", "Documentation", "Coordination", "Stakeholder",
     ]
     _, found = _keyword_overlap_score(jd_text, known_terms)
@@ -419,6 +537,53 @@ def _adapt_project_name(name: str, jd: JDAnalysis) -> str:
     return name
 
 
+_TECHNICAL_DOMAINS = {
+    "software_engineering",
+    "cybersecurity",
+    "ai_ml",
+    "ai_engineering",
+    "ml_engineering",
+    "data_analyst",
+    "data_scientist",
+    "cloud_engineering",
+    "devops",
+    "full_stack_ai",
+    "systems_engineering",
+}
+_CREATIVE_ENTITY_KEYWORDS = (
+    "kolli",
+    "reel",
+    "comedy",
+    "visual content",
+    "photography",
+    "social media",
+    "skyf",
+    "mayura",
+    "om thiru",
+)
+_SECURITY_INFRA_KEYWORDS = (
+    "phishshield",
+    "nexus",
+    "aeroguard",
+    "yellowforce",
+    "threatatlas",
+)
+
+
+def _is_creative_media_entity(ent: MasterEntity) -> bool:
+    """Return True if an entity is creative/media/non-technical."""
+    combined = f"{ent.organization_or_name} {ent.title_or_role}".lower()
+    return any(k in combined for k in _CREATIVE_ENTITY_KEYWORDS)
+
+
+def _jd_allows_creative_media(jd: JDAnalysis) -> bool:
+    """Allow creative_media entities only when JD explicitly targets creative/media/video."""
+    role_and_domain = f"{jd.target_role} {jd.domain}".lower()
+    if any(k in role_and_domain for k in ("video_annotation", "content", "media", "marketing", "creative")):
+        return True
+    return jd.domain not in _TECHNICAL_DOMAINS
+
+
 def _score_and_select_entities(
     entities: list[MasterEntity],
     jd: JDAnalysis,
@@ -427,6 +592,9 @@ def _score_and_select_entities(
     *,
     max_entities: int,
     max_bullets_per_entity: int,
+    jd_raw_text: str = "",
+    excluded_ids: Optional[set[str]] = None,
+    pinned_ids: Optional[set[str]] = None,
 ) -> tuple[list[TailoredEntity], dict[str, list[str]], list[TailoredEntity]]:
     all_jd_terms = list(
         dict.fromkeys(jd.required_hard_skills + jd.preferred_skills + jd.key_ats_terms)
@@ -434,10 +602,21 @@ def _score_and_select_entities(
     req_terms = list(dict.fromkeys(jd.required_hard_skills + jd.preferred_skills))
     scored_entities: list[TailoredEntity] = []
     matched_by_entity: dict[str, list[str]] = {}
+    allow_creative = _jd_allows_creative_media(jd)
+    excl = excluded_ids or set()
+    pinned = pinned_ids or set()
+    jd_low = jd_raw_text.lower()
+    has_sec_infra_signal = any(
+        k in jd_low for k in ("cryptograph", "security", "open-source", "open source", "infrastructure")
+    )
 
     for ent in entities:
         # Skip template placeholder entities (e.g. "[Company]", "[Degree and subject]")
         if "[" in ent.organization_or_name or "[" in ent.title_or_role:
+            continue
+        if ent.entity_id in excl:
+            continue
+        if ent.entity_id not in pinned and not allow_creative and _is_creative_media_entity(ent):
             continue
         # Group variants by canonical_bullet_id so we pick the strongest variant per underlying fact
         groups: dict[str, list[BulletVariant]] = {}
@@ -549,7 +728,19 @@ def _score_and_select_entities(
             req_terms,
         )
         domain_ent_bonus = 0.04 if any(bv.domain_tag == jd.domain for bv in ent.bullets) else 0.0
-        ent_score = min(1.0, 0.55 * avg_bullet_score + 0.35 * ent_req_score + 0.10 * ent_kw_score + domain_ent_bonus)
+        sec_infra_bonus = (
+            0.12
+            if (
+                has_sec_infra_signal
+                and ent.entity_type == "project"
+                and any(k in ent.organization_or_name.lower() for k in _SECURITY_INFRA_KEYWORDS)
+            )
+            else 0.0
+        )
+        ent_score = min(
+            1.0,
+            0.55 * avg_bullet_score + 0.35 * ent_req_score + 0.10 * ent_kw_score + domain_ent_bonus + sec_infra_bonus,
+        )
 
         display_name = (
             _adapt_project_name(ent.organization_or_name, jd)
@@ -609,7 +800,14 @@ def _score_and_select_entities(
         seen_keys.add(key)
         deduped.append(ent)
 
-    return deduped[:max_entities], matched_by_entity, deduped
+    if pinned:
+        pinned_ents = [e for e in deduped if e.entity_id in pinned]
+        other_ents = [e for e in deduped if e.entity_id not in pinned]
+        final_selected = (pinned_ents + other_ents)[:max_entities]
+    else:
+        final_selected = deduped[:max_entities]
+
+    return final_selected, matched_by_entity, deduped
 
 
 def _select_skill_categories(
@@ -739,10 +937,16 @@ def tailor_resume(
     max_work: int = 3,
     max_projects: int = 3,
     max_bullets_per_entity: int = 3,
+    excluded_projects: Optional[list[str]] = None,
+    pinned_projects: Optional[list[str]] = None,
+    domain_override: Optional[str] = None,
 ) -> TailoredResume:
     """Analyze a JD and build a strictly traceable TailoredResume from master_profile.json."""
     profile = load_master_profile(profile_path)
     jd = analyze_jd(jd_text, provider=provider, use_llm=use_llm)
+    if domain_override and domain_override.strip() and domain_override.strip().lower() != "auto":
+        jd.domain = domain_override.strip()
+        jd.secondary_domain = None
 
     jd_vec: Optional[np.ndarray] = None
     bullet_vecs = _load_bullet_embeddings()
@@ -763,6 +967,7 @@ def tailor_resume(
         bullet_vecs,
         max_entities=max_work,
         max_bullets_per_entity=min(max_bullets_per_entity, 2),
+        jd_raw_text=jd_text,
     )
     selected_work.sort(key=_date_sort_key, reverse=True)
     selected_projects, proj_matched, all_projects_ranked = _score_and_select_entities(
@@ -772,6 +977,9 @@ def tailor_resume(
         bullet_vecs,
         max_entities=max_projects,
         max_bullets_per_entity=max_bullets_per_entity,
+        jd_raw_text=jd_text,
+        excluded_ids=set(excluded_projects or []),
+        pinned_ids=set(pinned_projects or []),
     )
     selected_ids = {p.entity_id for p in selected_projects}
     rationale = ProjectSelectionRationale(
